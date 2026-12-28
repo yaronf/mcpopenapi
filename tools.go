@@ -51,7 +51,7 @@ func ParseToolSchemasOpts(openAPIYAML []byte, opts ParseOptions) ([]ToolSchema, 
 	for _, op := range ops {
 		out = append(out, ToolSchema{
 			Name:        op.ID,
-			Description: toolDescription(op.Summary, op.Description),
+			Description: op.toolDescription(),
 			InputSchema: op.InputSchema,
 			ReadOnly:    op.ReadOnly,
 		})

@@ -111,28 +111,23 @@ func (op *operation) buildRequest(ctx context.Context, args map[string]any) (*ht
 	case op.Body == nil:
 		// no body
 	case op.Body.ContentType == "application/json":
-		bodyObj := map[string]any{}
-		if props := asMap(op.Body.Schema["properties"]); props != nil {
-			for k := range props {
-				if v, ok := args[k]; ok {
-					bodyObj[k] = v
-					delete(args, k)
-				}
-			}
-		} else {
-			for k, v := range args {
-				bodyObj[k] = v
-				delete(args, k)
-			}
+		name := op.Body.BodyProp
+		if name == "" {
+			name = "body"
 		}
-		if op.Body.Required && len(bodyObj) == 0 {
-			// Allow empty object when schema has no required fields.
+		raw, ok := args[name]
+		if !ok {
+			if op.Body.Required {
+				return nil, fmt.Errorf("missing body argument %q", name)
+			}
+			raw = map[string]any{}
 		}
-		raw, err := json.Marshal(bodyObj)
+		delete(args, name)
+		encoded, err := json.Marshal(raw)
 		if err != nil {
 			return nil, err
 		}
-		bodyReader = bytes.NewReader(raw)
+		bodyReader = bytes.NewReader(encoded)
 		header.Set("Content-Type", "application/json")
 	case op.Body.ContentType == "text/plain":
 		name := op.Body.BodyProp

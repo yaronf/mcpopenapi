@@ -1,6 +1,7 @@
 package mcpopenapi_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yaronf/mcpopenapi"
@@ -35,6 +36,41 @@ func TestParseToolSchemas(t *testing.T) {
 	}
 	if patch.ReadOnly {
 		t.Fatal("patchTrip should not be read-only")
+	}
+	props, _ = patch.InputSchema["properties"].(map[string]any)
+	if _, ok := props["update_day"]; ok {
+		t.Fatalf("patchTrip flattened body fields: %#v", patch.InputSchema)
+	}
+	body, _ := props["body"].(map[string]any)
+	if body == nil {
+		t.Fatalf("patchTrip missing body: %#v", patch.InputSchema)
+	}
+	if body["additionalProperties"] != false {
+		t.Fatalf("patchTrip body additionalProperties = %#v", body["additionalProperties"])
+	}
+	if body["minProperties"] != 1 && body["minProperties"] != float64(1) {
+		t.Fatalf("patchTrip body minProperties = %#v", body["minProperties"])
+	}
+	if !strings.Contains(patch.Description, "One or more structured patch ops.") {
+		t.Fatalf("patchTrip description missing body schema text: %q", patch.Description)
+	}
+	foundBody := false
+	switch required := patch.InputSchema["required"].(type) {
+	case []string:
+		for _, name := range required {
+			if name == "body" {
+				foundBody = true
+			}
+		}
+	case []any:
+		for _, name := range required {
+			if name == "body" {
+				foundBody = true
+			}
+		}
+	}
+	if !foundBody {
+		t.Fatalf("patchTrip required = %#v, want body", patch.InputSchema["required"])
 	}
 }
 

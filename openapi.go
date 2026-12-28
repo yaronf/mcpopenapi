@@ -33,9 +33,9 @@ type param struct {
 type bodySpec struct {
 	Required    bool
 	ContentType string
-	// Schema is the JSON schema for application/json bodies (object).
+	// Schema is the JSON schema for the body argument.
 	Schema map[string]any
-	// For non-object bodies (e.g. text/plain), BodyProp is the tool arg name.
+	// BodyProp is the tool arg name. JSON and text bodies both use "body".
 	BodyProp string
 }
 
@@ -182,6 +182,7 @@ func parseRequestBody(doc map[string]any, rb map[string]any) (*bodySpec, error) 
 		return &bodySpec{
 			Required:    required,
 			ContentType: "application/json",
+			BodyProp:    "body",
 			Schema:      schema,
 		}, nil
 	}
@@ -234,29 +235,13 @@ func buildInputSchema(op *operation) map[string]any {
 	}
 
 	if op.Body != nil {
-		switch op.Body.ContentType {
-		case "application/json":
-			bodyProps := asMap(op.Body.Schema["properties"])
-			for k, v := range bodyProps {
-				if _, exists := props[k]; exists {
-					continue
-				}
-				props[k] = cloneAny(v)
-			}
-			for _, r := range asStringSlice(op.Body.Schema["required"]) {
-				if _, exists := props[r]; exists {
-					required = append(required, r)
-				}
-			}
-		case "text/plain":
-			name := op.Body.BodyProp
-			if name == "" {
-				name = "body"
-			}
-			props[name] = cloneMap(op.Body.Schema)
-			if op.Body.Required {
-				required = append(required, name)
-			}
+		name := op.Body.BodyProp
+		if name == "" {
+			name = "body"
+		}
+		props[name] = cloneMap(op.Body.Schema)
+		if op.Body.Required {
+			required = append(required, name)
 		}
 	}
 
@@ -273,7 +258,7 @@ func buildInputSchema(op *operation) map[string]any {
 func (op *operation) tool() *mcp.Tool {
 	t := &mcp.Tool{
 		Name:        op.ID,
-		Description: toolDescription(op.Summary, op.Description),
+		Description: op.toolDescription(),
 		InputSchema: op.InputSchema,
 	}
 	if op.ReadOnly {
@@ -285,6 +270,21 @@ func (op *operation) tool() *mcp.Tool {
 		t.Annotations = &mcp.ToolAnnotations{Title: op.Summary}
 	}
 	return t
+}
+
+func (op *operation) toolDescription() string {
+	d := toolDescription(op.Summary, op.Description)
+	if op.Body == nil || op.Body.ContentType != "application/json" {
+		return d
+	}
+	bodyDesc := strings.TrimSpace(asString(op.Body.Schema["description"]))
+	if bodyDesc == "" {
+		return d
+	}
+	if d == "" {
+		return bodyDesc
+	}
+	return d + " " + bodyDesc
 }
 
 func resolveSchema(doc map[string]any, schema map[string]any) map[string]any {

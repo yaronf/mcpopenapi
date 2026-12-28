@@ -106,6 +106,9 @@ components:
           type: string
     TripPatch:
       type: object
+      additionalProperties: false
+      minProperties: 1
+      description: One or more structured patch ops.
       properties:
         update_day:
           type: object
@@ -182,9 +185,11 @@ func TestNewHandlerListAndCall(t *testing.T) {
 	gotBody = nil
 	args, _ := json.Marshal(map[string]any{
 		"id": "holland",
-		"update_day": map[string]any{
-			"day":   1,
-			"notes": "hello",
+		"body": map[string]any{
+			"update_day": map[string]any{
+				"day":   1,
+				"notes": "hello",
+			},
 		},
 	})
 	call = mcpPOST(t, h, `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"patchTrip","arguments":`+string(args)+`}}`)
@@ -223,7 +228,9 @@ func TestCreateTripBodyAndIdempotency(t *testing.T) {
 	}
 	_ = mcpPOST(t, h, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`)
 
-	args, _ := json.Marshal(map[string]any{"id": "x", "yaml": "trip: X\n"})
+	args, _ := json.Marshal(map[string]any{
+		"body": map[string]any{"id": "x", "yaml": "trip: X\n"},
+	})
 	resp := mcpPOST(t, h, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"createTrip","arguments":`+string(args)+`}}`)
 	if gotIdem == "" {
 		t.Fatal("missing Idempotency-Key")

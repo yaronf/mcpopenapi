@@ -66,13 +66,15 @@ Clients (Codex, Cursor, ChatGPT) connect with Streamable HTTP to `https://host/m
 | `operationId` | Tool name |
 | `summary` + `description` | Tool description |
 | Path / query / header parameters | Top-level input properties |
-| `application/json` request body | Body properties flattened into the same object |
+| `application/json` request body | One `body` argument whose schema is the OpenAPI body schema |
 | `text/plain` request body | Single `body` string argument |
 | `GET` / `HEAD` | `annotations.readOnlyHint: true` |
 | Explicit `security: []` | Skipped (public ops stay off the tool list) |
 | Missing `operationId` | Skipped |
 
-`$ref` under `components/schemas` is resolved when building input schemas.
+`$ref` under `components/schemas` is resolved when building input schemas. A JSON body schema keeps constraints such as `additionalProperties`, `minProperties`, and `description`. When the body schema has a description, it is appended to the tool description.
+
+On `tools/call`, path, query, and header parameters stay top-level arguments. `arguments.body` is sent as the HTTP JSON body.
 
 ### Idempotency-Key
 
@@ -148,7 +150,7 @@ tools, err = mcpopenapi.ParseToolSchemasOpts(openAPIBytes, mcpopenapi.ParseOptio
 - Only `application/json` and `text/plain` request bodies
 - No cookie / form / multipart mapping
 - No OpenAPI link / callback / webhook support
-- Body property names that collide with path/query params are skipped (path/query win)
+- A path, query, or header parameter named `body` shares the tool argument name with the request body
 
 ## Tests
 
